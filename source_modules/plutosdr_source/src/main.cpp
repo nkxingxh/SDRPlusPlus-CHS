@@ -24,9 +24,9 @@ SDRPP_MOD_INFO{
 ConfigManager config;
 
 const std::vector<const char*> deviceWhiteList = {
-    "PlutoSDR",
+    "PLUTO",
     "ANTSDR",
-    "LibreSDR"
+    "LIBRESDR"
 };
 
 class PlutoSDRSourceModule : public ModuleManager::Instance {
@@ -121,7 +121,7 @@ private:
         // Create parsing regexes
         std::regex backendRgx(".+(?=:)", std::regex::ECMAScript);
         std::regex modelRgx("\\(.+(?=\\),)", std::regex::ECMAScript);
-        std::regex serialRgx("serial=[0-9A-Za-z]+", std::regex::ECMAScript);
+        std::regex serialRgx("serial=[^ ]+", std::regex::ECMAScript);
 
         // Enumerate devices
         iio_context_info** ctxInfoList;
@@ -135,10 +135,15 @@ private:
             std::string desc = iio_context_info_get_description(info);
             std::string duri = iio_context_info_get_uri(info);
 
+            // Compute an upper case version of the desc for device detection
+            std::string upperDesc;
+            upperDesc.reserve(desc.size());
+            for (char c : desc) { upperDesc += std::toupper(c); }
+
             // If the device is not a plutosdr, don't include it
             bool isPluto = false;
             for (const auto type : deviceWhiteList) {
-                if (desc.find(type) != std::string::npos) {
+                if (upperDesc.find(type) != std::string::npos) {
                     isPluto = true;
                     break;
                 }
@@ -314,8 +319,8 @@ private:
         iio_channel_attr_write_longlong(_this->rxLO, "frequency", round(_this->freq));                              // Freq
         iio_channel_attr_write_bool(_this->rxChan, "filter_fir_en", true);                                          // Digital filter
         iio_channel_attr_write_longlong(_this->rxChan, "sampling_frequency", round(_this->samplerate));             // Sample rate
-        iio_channel_attr_write_double(_this->rxChan, "hardwaregain", _this->gain);                                  // Gain
         iio_channel_attr_write(_this->rxChan, "gain_control_mode", _this->gainModes.value(_this->gmId).c_str());    // Gain mode
+        iio_channel_attr_write_double(_this->rxChan, "hardwaregain", _this->gain);                                  // Gain
         _this->setBandwidth(_this->bandwidth);
         
         // Configure the ADC filters
